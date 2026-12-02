@@ -15,6 +15,11 @@ class AppContainer:
         for company,contact,phone,email,title,amount,stage in [('ООО «Вектор»','Петров В. И.','+375 (29) 555-11-22','sales@vektor.by','Внедрение базовой CRM','45000','Контакт'),('ЗАО «БелЭкспорт»','Сидоров А. В.','+375 (29) 111-22-33','info@example.by','Интеграция оборудования','120000','Квалификация'),('ООО «БелИнформ»','Иванов И. И.','+375 (29) 123-45-67','info@belinform.by','Поставка корпоративных лицензий','150000','КП / Договор'),('ОАО «МинскПром»','Орлов В. П.','+375 (29) 222-33-44','office@example.by','Корпоративная система','320000','КП / Договор')]:
             c=self.client_service.создатьКарточкуКлиента(company,contact,phone,email,'Входящий звонок'); id=self.deal_service.создатьСделку(title,c,amount,stage,u.id,'Первичное обращение клиента')
             if company=='ОАО «МинскПром»': self.deal_service.перевестиНаЭтап(id,'Победа')
+        petrov=next(x for x in self.users.все() if x.роль==ROLES[0] and x.id!=u.id)
+        self.auth.войти('petrov@crm.by','Crm2026!')
+        for company,contact,phone,email,title,amount,stage in [('ООО «ГарантСервис»','Козлов Д. Н.','+375 (29) 777-88-99','info@garant.by','Техническое обслуживание','95000','Контакт'),('ЗАО «СтройМир»','Мельник С. С.','+375 (29) 654-32-10','sales@stroimir.by','Поставка оборудования','210000','КП / Договор')]:
+            c=self.client_service.создатьКарточкуКлиента(company,contact,phone,email,'Рекомендация'); self.deal_service.создатьСделку(title,c,amount,stage,petrov.id,'Первичное обращение клиента')
+        self.auth.войти('frolov_sales@crm.by','Crm2026!')
         self.auth.выйти()
     def create(self,cls,*args): return cls(self,*args)
     def clear(self):

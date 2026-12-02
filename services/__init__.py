@@ -29,7 +29,7 @@ class СервисКлиентов:
 class СервисЗадач:
     def __init__(self,repo): self.repo=repo
     def рассчитатьСрок(self,step): return (date.today()+timedelta(days=3)).isoformat()
-    def создатьНапоминание(self,deal,step): return self.repo.сохранить(step,self.рассчитатьСрок(step),'Открыта','Обычный',deal)
+    def создатьНапоминание(self,deal,step,due=None): return self.repo.сохранить(step,due or self.рассчитатьСрок(step),'Открыта','Обычный',deal)
     def завершитьЗадачу(self,id): self.repo.завершить(id)
 class СервисАналитики:
     def __init__(self,deals,reports,users,history): self.deals=deals; self.reports=reports; self.users=users; self.history=history
@@ -39,8 +39,10 @@ class СервисАналитики:
         counts={s:0 for s in STAGES[:4]}
         for d in ds:
             reached={d.текущийЭтап} | {h.комментарий.removeprefix('Этап: ') for h in self.history.получить(d.id) if h.комментарий.startswith('Этап: ')}
-            for s in counts: counts[s]+=s in reached
-        return dict(total=len(ds),won=len(won),closed=closed,revenue=str(revenue),conversion=round(100*len(won)/len(ds),1) if ds else 0,average=str(round(revenue/len(won),2)) if won else '0',counts=counts,employees=[(u.фио,sum(d.менеджер==u.id for d in ds),str(sum((d.сумма for d in won if d.менеджер==u.id),Decimal(0)))) for u in self.users.все() if u.роль==ROLES[0]])
+            idxs=[STAGES.index(s) for s in reached if s in STAGES[:4]]
+            if idxs:
+                for i in range(max(idxs)+1): counts[STAGES[i]]+=1
+        return dict(total=len(ds),won=len(won),closed=closed,revenue=str(revenue),conversion=round(100*len(won)/len(ds),1) if ds else 0,average=str(round(revenue/len(won),2)) if won else '0',counts=counts,employees=[(u.фио,sum(d.менеджер==u.id and d.текущийЭтап=='Победа' for d in ds),str(sum((d.сумма for d in won if d.менеджер==u.id),Decimal(0)))) for u in self.users.все() if u.роль==ROLES[0]])
     def сформироватьОтчет(self,period=''):
         data=self.показатели(period); day=date.today().isoformat(); id=self.reports.сохранить('Продажи',period,day,json.dumps(data,ensure_ascii=False)); return Отчет(id,'Продажи',period,day,data)
 class СервисСделок:
@@ -59,15 +61,25 @@ class СервисСделок:
         id=self.repo.сохранить(title,stage,str(val),date.today().isoformat(),client,manager,note); self.записатьИсторию(id,'Этап: '+stage); self.записатьИсторию(id,note or 'Создана сделка'); self.tasks.создатьНапоминание(id,self._step(stage)); return id
     def _step(self,stage): return {'Контакт':'Первичный звонок','Квалификация':'Подготовить коммерческое предложение','КП / Договор':'Контроль подписания договора','Победа':'Итоговые расчеты и акт'}[stage]
     def изменитьЭтап(self,d,stage): self.repo.обновить(d.id,stage)
-    def закрытьСделку(self,d,итог): self.изменитьЭтап(d,итог)
+    def закрытьСделку(self,d,итог):
+        self.изменитьЭтап(d,итог)
+        if итог=='Отказ': self.tasks.repo.отменить(d.id)
+        else: self.tasks.repo.завершитьПоСделке(d.id)
     def перевестиНаЭтап(self,id,stage):
         d=self.получитьСделку(id); self._edit(d)
         if d.текущийЭтап in STAGES[3:] or stage not in STAGES or (stage not in STAGES[3:] and STAGES.index(stage)!=STAGES.index(d.текущийЭтап)+1): raise ValueError('Недопустимый переход.')
-        self.tasks.repo.отменить(id)
-        if stage in STAGES[3:]: self.закрытьСделку(d,stage)
-        else: self.изменитьЭтап(d,stage)
+        if stage in STAGES[3:]:
+            self.закрытьСделку(d,stage)
+            self.записатьИсторию(id,'Этап: '+stage)
+            self.записатьИсторию(id,'Сделка закрыта победой (Этап 4). Показатели учтены в отчете' if stage=='Победа' else 'Сделка закрыта (Отказ)')
+            self.analytics.обновитьПоказатели(d)
+            return None
+        self.изменитьЭтап(d,stage)
         self.записатьИсторию(id,'Этап: '+stage)
-        reminder=None if stage=='Отказ' else self.tasks.создатьНапоминание(id,self._step(stage)); self.analytics.обновитьПоказатели(d); return reminder
+        self.tasks.repo.отменить(id)
+        step=self._step(stage)
+        срок=self.tasks.рассчитатьСрок(step)
+        return self.tasks.создатьНапоминание(id,step,срок)
     def добавитьЗаметку(self,id,comment):
         d=self.получитьСделку(id); self._edit(d)
         if not comment.strip(): raise ValueError('Введите комментарий.')

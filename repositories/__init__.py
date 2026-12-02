@@ -39,6 +39,7 @@ class РепозиторийЗадач:
     def сохранить(self,*v): return self.db.write('INSERT INTO tasks(description,due,status,priority,deal) VALUES(?,?,?,?,?)',v)
     def получитьПоСделке(self,id): return [Задача(*r) for r in self.db.rows('SELECT * FROM tasks WHERE deal=? ORDER BY id DESC',(id,))]
     def завершить(self,id): self.db.write("UPDATE tasks SET status='Выполнена' WHERE id=?",(id,))
+    def завершитьПоСделке(self,id): self.db.write("UPDATE tasks SET status='Выполнена' WHERE deal=? AND status='Открыта'",(id,))
     def отменить(self,id): self.db.write("UPDATE tasks SET status='Отменена' WHERE deal=? AND status='Открыта'",(id,))
 class РепозиторийОтчетов:
     def __init__(self,db): self.db=db

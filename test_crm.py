@@ -14,10 +14,16 @@ class CRMTests(unittest.TestCase):
     def test_transitions(self):
         s=self.a.deal_service; d=self.a.deals.все()[0]; i=d.id
         with self.assertRaises(ValueError): s.перевестиНаЭтап(i,STAGES[2])
-        for stage in STAGES[1:4]:
+        for stage in STAGES[1:3]:
             s.перевестиНаЭтап(i,stage); self.assertEqual(self.a.deals.найтиПоНомеру(i).текущийЭтап,stage); self.assertEqual(sum(t.статус=='Открыта' for t in self.a.tasks.получитьПоСделке(i)),1)
+        s.перевестиНаЭтап(i,'Победа'); self.assertEqual(self.a.deals.найтиПоНомеру(i).текущийЭтап,'Победа'); self.assertEqual(sum(t.статус=='Открыта' for t in self.a.tasks.получитьПоСделке(i)),0)
         with self.assertRaises(ValueError): s.перевестиНаЭтап(i,'Отказ')
         self.assertEqual(self.a.analytics.показатели()['revenue'],'365000')
+    def test_final_stage_records_history(self):
+        i=self.a.deals.все()[0].id; self.a.deal_service.перевестиНаЭтап(i,'Победа')
+        comments=[h.комментарий for h in self.a.history.получить(i)]
+        self.assertIn('Этап: Победа',comments)
+        self.assertTrue(any(c.startswith('Сделка закрыта победой') for c in comments))
     def test_rejection(self):
         i=self.a.deals.все()[0].id; self.a.deal_service.перевестиНаЭтап(i,'Отказ'); self.assertFalse(any(t.статус=='Открыта' for t in self.a.tasks.получитьПоСделке(i)))
     def test_permissions(self):
