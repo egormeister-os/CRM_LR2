@@ -1,5 +1,6 @@
 # CRM «Клиентская база» — ОМИС, ЛР2
 Вариант 20. Реализация базовой объектной модели из ЛР1 Фролова М. А.
+Ссылка на отчет: https://drive.google.com/drive/folders/1svCbhMCmTjaOlxBkcz8TMoZvrqZ4HkIp?usp=drive_link
 
 ## Запуск
 Python 3.12 (или совместимый 3.13) с Tkinter. Внешние библиотеки не нужны.
